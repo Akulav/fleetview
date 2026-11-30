@@ -171,7 +171,9 @@ test("reads a real KeePassXC file (keepassxc-cli: AES-KDF, AES-256)", async () =
 });
 
 for (const [kdf, cipher] of [["argon2id", "chacha20"], ["argon2d", "aes256"], ["argon2d", "chacha20"]]) {
-  test(`reads KDBX 4 with ${kdf} + ${cipher}`, async () => {
+  // the test file is written with node:crypto's argon2Sync (Node 24.7+); the reader itself needs no Node feature
+  const skip = typeof crypto.argon2Sync !== "function" && "writing the Argon2 test file needs Node 24.7+";
+  test(`reads KDBX 4 with ${kdf} + ${cipher}`, { skip }, async () => {
     const root = {
       name: "Root",
       entries: [{ title: "Top", username: "u0", password: "p0" }],
@@ -265,7 +267,16 @@ test("the master stores only ciphertext, and only for 2FA sessions", async () =>
     const walk = (d) => readdirSync(d).forEach((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : files.push(join(d, f))));
     m.jobs.file.flush();
     walk(dir);
-    for (const f of files) assert.ok(!readFileSync(f, "utf8").includes(MARK), `${f} must not contain plaintext`);
+    // Windows can hold a just-written file for a moment (antivirus scan): EBUSY then, so try again shortly
+    const read = (f) => {
+      for (let i = 0; ; i++) {
+        try { return readFileSync(f, "utf8"); } catch (e) {
+          if (e.code !== "EBUSY" || i >= 20) throw e;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+        }
+      }
+    };
+    for (const f of files) assert.ok(!read(f).includes(MARK), `${f} must not contain plaintext`);
     const stored = JSON.parse(readFileSync(join(dir, "vault.json"), "utf8"));
     validateRecord(stored.record);
     assert.deepEqual((await openVault(stored.record, "vault master password")).contents, contents, "…yet the browser can open it");
