@@ -10,6 +10,8 @@
 // When another antivirus is active, Defender is in passive mode and its
 // settings are left alone.
 
+import { psq } from "./ps.js";
+
 // Registry helpers that write the 64-bit view (the agent may run as 32-bit)
 // and create keys without wiping existing values (New-Item -Force would).
 const REG = String.raw`$hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
@@ -71,7 +73,6 @@ export const ASR_RULES = [
 ];
 export const ASR_MODES = { off: "Leave as they are", audit: "Audit only (log, block nothing)", standard: "Standard: block the 3 safe rules, audit the rest", block: "Block all (can stop Office macros)" };
 
-const psq = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
 /** The baseline. options: { asr: off|audit|standard|block, controlled_folders: bool } */
 export function baselineScript(o = {}) {

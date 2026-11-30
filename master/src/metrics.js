@@ -64,7 +64,8 @@ export class Metrics {
     b.m += clampPct(mem);
     b.n++;
     b.cx = Math.max(b.cx, Math.round(clampPct(cpu)));
-    this.file.touch();
+    // (hourly averages: a reading can wait a minute to be written, together with the others)
+    this.file.touch(60_000);
   }
 
   /** Move hours older than 14 days into daily buckets. */

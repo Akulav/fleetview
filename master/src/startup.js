@@ -20,7 +20,7 @@
 // and keys are created with RegistryKey.CreateSubKey (New-Item -Force would
 // wipe an existing key's values). Generated PowerShell is ASCII only.
 
-const psq = (s) => `'${String(s).replace(/'/g, "''")}'`;
+import { psq } from "./ps.js";
 
 export const KINDS = { run: "Registry Run", runonce: "Registry RunOnce", folder: "Startup folder", task: "Scheduled task" };
 

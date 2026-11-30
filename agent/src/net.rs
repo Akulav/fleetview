@@ -12,7 +12,9 @@ use tokio_util::codec::{Framed, LengthDelimitedCodec};
 use tokio_util::sync::CancellationToken;
 
 use fleetview_shared::discovery::{DiscoveryBeacon, DiscoveryQuery};
-use fleetview_shared::protocol::{AgentMsg, Hello, MasterMsg};
+use fleetview_shared::protocol::{
+    AgentMsg, Hello, MasterMsg, Telemetry, TelemetryDelta, FEATURE_LIVE_METRICS,
+};
 use fleetview_shared::{crypto, DISCOVERY_MAGIC, DISCOVERY_PORT, PROTOCOL_VERSION};
 
 use crate::config::AgentConfig;
@@ -74,10 +76,11 @@ pub async fn connection_loop(cfg: AgentConfig, hub: Hub, shutdown: CancellationT
             }
         }
         hub.set_connected(false, "").await;
-        // Wait before retrying, capped.
+        // Wait before retrying, capped, with jitter: after a master restart a whole fleet would otherwise
+        // reconnect in the same second, every time.
         tokio::select! {
             _ = shutdown.cancelled() => break,
-            _ = tokio::time::sleep(Duration::from_secs(backoff)) => {}
+            _ = tokio::time::sleep(jittered(backoff)) => {}
         }
         backoff = (backoff * 2).min(30);
     }
@@ -269,16 +272,22 @@ async fn run_session(
         .await
         .context("hello ack timed out")?
         .context("no hello ack")??;
-    match rmp_serde::from_slice::<MasterMsg>(&ack)? {
-        MasterMsg::HelloAck { accepted: true, .. } => {}
+    // (masters older than 0.7 announce no features: they get full telemetry every time)
+    let master_merges = match rmp_serde::from_slice::<MasterMsg>(&ack)? {
+        MasterMsg::HelloAck {
+            accepted: true,
+            features,
+            ..
+        } => features.iter().any(|f| f == FEATURE_LIVE_METRICS),
         MasterMsg::HelloAck {
             accepted: false,
             reason,
+            ..
         } => {
             anyhow::bail!("master rejected enrollment: {reason}");
         }
         other => anyhow::bail!("unexpected first message: {other:?}"),
-    }
+    };
 
     let master_name = if found.name.is_empty() {
         "master"
@@ -297,13 +306,18 @@ async fn run_session(
 
     let mut telemetry_tick =
         tokio::time::interval(Duration::from_secs(cfg.telemetry_interval_secs.max(5)));
-    let mut heartbeat_tick = tokio::time::interval(Duration::from_secs(20));
+    let mut heartbeat_tick = tokio::time::interval(Duration::from_secs(HEARTBEAT_SECS));
+    // When the last frame went out: a heartbeat is only needed when nothing else was sent for a while.
+    let mut last_sent = tokio::time::Instant::now();
+    // Periodic reports: full telemetry when something besides the readings changed, else the readings.
+    let (tel_tx, mut tel_rx) = mpsc::channel::<(Telemetry, bool)>(4);
+    let mut delta = TelemetryDelta::default();
     // Mirror "an installer is running" to the tray icon.
     let mut busy_tick = tokio::time::interval(Duration::from_secs(1));
     let mut busy_shown = false;
 
     // Send an immediate telemetry snapshot.
-    spawn_telemetry(hub.clone(), tx_out.clone());
+    spawn_telemetry(hub.clone(), tel_tx.clone(), true);
 
     // In-flight file transfers.
     let mut transfers: std::collections::HashMap<String, crate::commands::FileTransfer> =
@@ -315,14 +329,24 @@ async fn run_session(
 
             Some(msg) = rx_out.recv() => {
                 framed.send(encode(&msg)?).await?;
+                last_sent = tokio::time::Instant::now();
+            }
+
+            Some((t, force)) = tel_rx.recv() => {
+                let msg = delta.next(t, force, master_merges, FULL_REPORT_EVERY);
+                framed.send(encode(&msg)?).await?;
+                last_sent = tokio::time::Instant::now();
             }
 
             _ = telemetry_tick.tick() => {
-                spawn_telemetry(hub.clone(), tx_out.clone());
+                spawn_telemetry(hub.clone(), tel_tx.clone(), false);
             }
 
             _ = heartbeat_tick.tick() => {
-                framed.send(encode(&AgentMsg::Heartbeat)?).await?;
+                if last_sent.elapsed() >= Duration::from_secs(HEARTBEAT_SECS - 1) {
+                    framed.send(encode(&AgentMsg::Heartbeat)?).await?;
+                    last_sent = tokio::time::Instant::now();
+                }
             }
 
             _ = busy_tick.tick() => {
@@ -354,7 +378,7 @@ async fn run_session(
                 let Some(frame) = incoming else { break };
                 let frame = frame?;
                 let msg: MasterMsg = rmp_serde::from_slice(&frame)?;
-                handle_master_msg(msg, hub, &tx_out, &mut transfers).await;
+                handle_master_msg(msg, hub, &tx_out, &tel_tx, &mut transfers).await;
             }
         }
     }
@@ -366,6 +390,7 @@ async fn handle_master_msg(
     msg: MasterMsg,
     hub: &Hub,
     tx_out: &mpsc::Sender<AgentMsg>,
+    tel_tx: &mpsc::Sender<(Telemetry, bool)>,
     transfers: &mut std::collections::HashMap<String, crate::commands::FileTransfer>,
 ) {
     match msg {
@@ -373,7 +398,7 @@ async fn handle_master_msg(
         MasterMsg::Ping => {
             let _ = tx_out.send(AgentMsg::Heartbeat).await;
         }
-        MasterMsg::RequestTelemetry => spawn_telemetry(hub.clone(), tx_out.clone()),
+        MasterMsg::RequestTelemetry => spawn_telemetry(hub.clone(), tel_tx.clone(), true),
         MasterMsg::RequestSoftware => {
             let tx = tx_out.clone();
             tokio::task::spawn_blocking(move || {
@@ -551,16 +576,29 @@ async fn report_failure(tx: &mpsc::Sender<AgentMsg>, command_id: Option<String>,
         .await;
 }
 
-fn spawn_telemetry(hub: Hub, tx: mpsc::Sender<AgentMsg>) {
+/// Without other traffic, a heartbeat this often keeps the connection (and the master's 90 s idle timer) alive.
+const HEARTBEAT_SECS: u64 = 20;
+/// A full report at least every this many periodic reports (about half an hour at the default 30 s).
+const FULL_REPORT_EVERY: u32 = 60;
+
+/// Gathers telemetry off the async threads; `full` asks for the whole report (the master requested it).
+fn spawn_telemetry(hub: Hub, tx: mpsc::Sender<(Telemetry, bool)>, full: bool) {
     tokio::spawn(async move {
         let user = hub.0.user.lock().await.clone();
         let t = tokio::task::spawn_blocking(move || crate::telemetry::gather(user))
             .await
             .ok();
         if let Some(t) = t {
-            let _ = tx.send(AgentMsg::Telemetry(t)).await;
+            let _ = tx.send((t, full)).await;
         }
     });
+}
+
+/// `secs` give or take a quarter, so reconnecting agents spread out.
+fn jittered(secs: u64) -> Duration {
+    use rand::Rng;
+    let ms = secs * 1000;
+    Duration::from_millis(rand::thread_rng().gen_range(ms * 3 / 4..=ms * 5 / 4))
 }
 
 fn encode(msg: &AgentMsg) -> Result<bytes::Bytes> {

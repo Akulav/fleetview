@@ -63,6 +63,8 @@ features = [
     "Win32_UI_Shell",
     "Win32_Graphics_Gdi",
     "Win32_System_LibraryLoader",
+    # graphics adapters and NPUs for the hardware inventory (hardware.rs)
+    "Win32_Devices_DeviceAndDriverInstallation",
 ]
 
 [build-dependencies]

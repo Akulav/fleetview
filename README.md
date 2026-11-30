@@ -34,7 +34,8 @@ Push silent installers to one PC, a few, or all of them, and see each PC's resul
   activity and quick actions. **Ctrl+K** (or `/`) searches computers, pages
   and actions from anywhere.
 - **Computers**: online/offline status, user, Windows version, CPU/memory/disk,
-  installed programs, agent version. Search and filters.
+  graphics cards (any vendor, with VRAM and driver) and NPUs, installed programs,
+  agent version. Search and filters.
 - **Install software**: one screen. Drop an `.exe`/`.msi` (or reuse one you
   uploaded before), check the detected silent switches, choose *this PC /
   selected / all online / all*, and click Install. Every PC shows its state
@@ -473,6 +474,13 @@ node tools/make-icons.mjs                    # regenerate the icons (optional)
 Releases: bump `[workspace.package] version` in `Cargo.toml`, push tag
 `vX.Y.Z`. The workflow tests everything and publishes
 `FleetViewAgent-X.Y.Z.exe` and `FleetViewMaster-X.Y.Z.zip`.
+
+## 📚 Documentation
+
+- [docs/SETUP.md](docs/SETUP.md) – installing the master and the agents.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) – processes, protocol, telemetry, how an install travels.
+- [docs/SECURITY.md](docs/SECURITY.md) – trust model, pinning, what is protected and what isn't.
+- [CHANGELOG.md](CHANGELOG.md) – what changed in each version.
 
 ---
 

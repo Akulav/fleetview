@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 import { JsonFile } from "./store.js";
+import { psq as psQuote } from "./ps.js";
 
 /** Silent-install presets. `args` is the command line after the file name. */
 export const PRESETS = {
@@ -178,7 +179,6 @@ export class InstallerLibrary {
 
 // ---- uninstall ------------------------------------------------------------
 
-const psQuote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
 /** Split an UninstallString into [exe, rest]. */
 export function splitCommand(cmd) {

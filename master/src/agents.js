@@ -4,8 +4,8 @@
 //
 // Frame = u32 big-endian length + MessagePack body. The first agent frame must
 // be `{"Hello": {...}}` with the enrollment secret; the master answers
-// `{"HelloAck": {accepted, reason}}`. Afterwards agents send Telemetry,
-// Software, CommandResult, FileAck, ScreenFrame, Heartbeat and Log.
+// `{"HelloAck": {accepted, reason, features}}`. Afterwards agents send Telemetry (or, from 0.7, only the
+// changed readings as Metrics), Software, CommandResult, FileAck, ScreenFrame, Heartbeat and Log.
 
 import tls from "node:tls";
 import { EventEmitter } from "node:events";
@@ -20,6 +20,10 @@ const PRE_AUTH_MAX_FRAME = 64 * 1024;
 const HANDSHAKE_TIMEOUT_MS = 20_000;
 /** Agents heartbeat every 20 s; silence for this long means the PC is gone. */
 const IDLE_TIMEOUT_MS = 90_000;
+// Telemetry-only changes are written at most this often (see `save`).
+const LAZY_SAVE_MS = 60_000;
+// What this master understands beyond protocol 1 (sent in HelloAck; older agents ignore it).
+const FEATURES = ["live-metrics"];
 
 /** One live TLS connection to an agent. */
 class Connection {
@@ -96,7 +100,11 @@ export class AgentHub extends EventEmitter {
   conn(id) {
     return this.agents.get(id)?.conn ?? null;
   }
-  save() {
+  /**
+   * Persist the registry. `lazy`: only live readings changed (telemetry every 30 s from every PC), which can
+   * wait a minute and share one write; anything else is saved within half a second.
+   */
+  save({ lazy = false } = {}) {
     this.file.value = this.list().map((a) => ({
       agent_id: a.agent_id,
       hostname: a.hostname,
@@ -121,7 +129,7 @@ export class AgentHub extends EventEmitter {
       accounts: a.accounts ?? null,
       accounts_at: a.accounts_at ?? null,
     }));
-    this.file.touch();
+    this.file.touch(lazy ? LAZY_SAVE_MS : undefined);
   }
   remove(id) {
     const a = this.agents.get(id);
@@ -308,7 +316,8 @@ export class AgentHub extends EventEmitter {
       this.log(`refused ${h.hostname} (${id}) from ${conn.peer}: agent key does not match`);
       return reject("this PC id belongs to another agent");
     }
-    conn.send({ HelloAck: { accepted: true, reason: "" } });
+    // `features`: agents 0.7+ then send only the changed readings between full reports (`Metrics`)
+    conn.send({ HelloAck: { accepted: true, reason: "", features: FEATURES } });
 
     const now = new Date().toISOString();
     const a =
@@ -352,7 +361,19 @@ export class AgentHub extends EventEmitter {
         a.ips = a.telemetry.ip_addresses;
         a.macs = a.telemetry.mac_addresses;
         if (a.telemetry.agent_version) a.agent_version = a.telemetry.agent_version;
-        this.save();
+        this.save({ lazy: true });
+        this.emit("telemetry", id, a.telemetry);
+        return this.changed(a);
+      }
+      case "Metrics": {
+        // only the readings changed: merge them into the last full report
+        if (!a.telemetry) {
+          a.conn?.send("RequestTelemetry");
+          return;
+        }
+        a.telemetry = mergeMetrics(a.telemetry, body);
+        a.user = a.telemetry.logged_in_user;
+        this.save({ lazy: true });
         this.emit("telemetry", id, a.telemetry);
         return this.changed(a);
       }
@@ -409,6 +430,28 @@ function normalizeTelemetry(t) {
     ip_addresses: t.ip_addresses ?? [],
     mac_addresses: t.mac_addresses ?? [],
     agent_version: t.agent_version ?? "",
+    gpus: (t.gpus ?? []).map((g) => ({
+      name: String(g.name ?? ""),
+      vendor: String(g.vendor ?? ""),
+      vram_mb: Number(g.vram_mb) || 0,
+      driver_version: String(g.driver_version ?? ""),
+      kind: String(g.kind ?? ""),
+    })),
+    npus: (t.npus ?? []).map(String),
+    at: new Date().toISOString(),
+  };
+}
+
+/** A `Metrics` message applied to the last full report (exported for the tests). */
+export function mergeMetrics(t, m) {
+  const free = m.disks_available_gb ?? [];
+  return {
+    ...t,
+    logged_in_user: m.logged_in_user ?? null,
+    uptime_secs: Number(m.uptime_secs),
+    cpu_usage_pct: Number(m.cpu_usage_pct),
+    mem_used_mb: Number(m.mem_used_mb),
+    disks: (t.disks ?? []).map((d, i) => (Number.isFinite(Number(free[i])) ? { ...d, available_gb: Number(free[i]) } : d)),
     at: new Date().toISOString(),
   };
 }

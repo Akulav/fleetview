@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Telemetry snapshot an agent reports on a schedule and on demand.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Telemetry {
     pub hostname: String,
     pub os_version: String,
@@ -23,9 +23,97 @@ pub struct Telemetry {
     pub ip_addresses: Vec<String>,
     pub mac_addresses: Vec<String>,
     pub agent_version: String,
+    /// Graphics adapters present in the PC (any vendor). Empty from agents older than 0.7.
+    #[serde(default)]
+    pub gpus: Vec<GpuInfo>,
+    /// Neural processing units (Intel AI Boost, AMD Ryzen AI, Qualcomm Hexagon…), by name.
+    #[serde(default)]
+    pub npus: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// One graphics adapter, read from Windows' device list (present devices only).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct GpuInfo {
+    pub name: String,
+    /// `NVIDIA`, `AMD`, `Intel`, `Qualcomm`, `Microsoft`… (from the PCI vendor id, else the driver provider)
+    pub vendor: String,
+    /// Dedicated video memory in MiB (0 when the driver doesn't say; integrated GPUs report a small carve-out)
+    pub vram_mb: u64,
+    pub driver_version: String,
+    /// `discrete`, `integrated` or `virtual` (remote-desktop, basic display and other non-hardware adapters)
+    pub kind: String,
+}
+
+/// The readings that change between two telemetry reports. Sent instead of a full [`Telemetry`] when nothing
+/// else changed and the master announced [`FEATURE_LIVE_METRICS`]; the master merges it into the last report.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LiveMetrics {
+    pub logged_in_user: Option<String>,
+    pub uptime_secs: u64,
+    pub cpu_usage_pct: f32,
+    pub mem_used_mb: u64,
+    /// free space per disk, in the order of the last full report
+    pub disks_available_gb: Vec<f64>,
+}
+
+/// `HelloAck.features` entry: the master understands [`AgentMsg::Metrics`].
+pub const FEATURE_LIVE_METRICS: &str = "live-metrics";
+
+impl Telemetry {
+    /// The telemetry with its live readings blanked: two reports with equal keys differ only in readings.
+    fn static_part(&self) -> Telemetry {
+        let mut t = self.clone();
+        t.logged_in_user = None;
+        t.uptime_secs = 0;
+        t.cpu_usage_pct = 0.0;
+        t.mem_used_mb = 0;
+        for d in &mut t.disks {
+            d.available_gb = 0.0;
+        }
+        t
+    }
+
+    pub fn live(&self) -> LiveMetrics {
+        LiveMetrics {
+            logged_in_user: self.logged_in_user.clone(),
+            uptime_secs: self.uptime_secs,
+            cpu_usage_pct: self.cpu_usage_pct,
+            mem_used_mb: self.mem_used_mb,
+            disks_available_gb: self.disks.iter().map(|d| d.available_gb).collect(),
+        }
+    }
+}
+
+/// Decides what each periodic report sends: the full [`Telemetry`] the first time, whenever something besides
+/// the live readings changed (a new IP, disk, GPU driver, the hostname…), when the master asks, and at least
+/// every `full_every` reports; otherwise only the [`LiveMetrics`] (about a fifth of the bytes).
+#[derive(Debug, Default)]
+pub struct TelemetryDelta {
+    last_static: Option<Telemetry>,
+    since_full: u32,
+}
+
+impl TelemetryDelta {
+    pub fn next(
+        &mut self,
+        t: Telemetry,
+        force_full: bool,
+        master_merges: bool,
+        full_every: u32,
+    ) -> AgentMsg {
+        let stat = t.static_part();
+        let same = self.last_static.as_ref() == Some(&stat);
+        if master_merges && same && !force_full && self.since_full + 1 < full_every.max(1) {
+            self.since_full += 1;
+            return AgentMsg::Metrics(t.live());
+        }
+        self.last_static = Some(stat);
+        self.since_full = 0;
+        AgentMsg::Telemetry(t)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DiskInfo {
     pub mount: String,
     pub total_gb: f64,
@@ -76,6 +164,10 @@ pub enum MasterMsg {
     HelloAck {
         accepted: bool,
         reason: String,
+        /// What this master understands beyond protocol 1 (e.g. [`FEATURE_LIVE_METRICS`]). Masters older
+        /// than 0.7 send none, so agents keep sending full telemetry to them.
+        #[serde(default)]
+        features: Vec<String>,
     },
     /// Ask for a fresh telemetry snapshot now.
     RequestTelemetry,
@@ -159,6 +251,8 @@ pub struct RunSpec {
 pub enum AgentMsg {
     Hello(Hello),
     Telemetry(Telemetry),
+    /// Only the live readings; see [`TelemetryDelta`].
+    Metrics(LiveMetrics),
     Software(Vec<SoftwareEntry>),
     CommandResult(CommandResult),
     /// A full screenshot frame (JPEG/PNG bytes).

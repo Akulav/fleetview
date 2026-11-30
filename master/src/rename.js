@@ -9,7 +9,7 @@
 //
 // Generated PowerShell is ASCII only: names are validated to [A-Za-z0-9-].
 
-const psq = (s) => `'${String(s).replace(/'/g, "''")}'`;
+import { psq } from "./ps.js";
 
 /** NetBIOS computer name rules. Returns an error message or null. */
 export function checkPcName(name) {

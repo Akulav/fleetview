@@ -28,6 +28,7 @@ const skip = process.platform !== "win32" ? "Windows only" : !existsSync(agentBi
 const work = mkdtempSync(join(tmpdir(), "fv-e2e-"));
 const PASSWORD = "e2e-password-1234";
 let master, base, cookie, agent, agentId;
+const kinds = [];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(what, fn, ms = 60_000) {
@@ -111,8 +112,15 @@ before(async () => {
     join(work, "agent", "agent.config.json"),
     // The default for new installers: the master's web address (WebSocket to
     // <url>/agent, pinned TLS inside). Plain http here; https in production.
-    agentConfigJson(master.identity, { agentAddress: base }),
+    // (reports every 5 s so the readings-only path is seen within the test)
+    JSON.stringify({ ...JSON.parse(agentConfigJson(master.identity, { agentAddress: base })), telemetry_interval_secs: 5 }, null, 2),
   );
+  // which messages the agent sends (to see readings-only reports)
+  const onMsg = master.hub.onAgentMsg.bind(master.hub);
+  master.hub.onAgentMsg = (id, msg) => {
+    kinds.push(typeof msg === "string" ? msg : Object.keys(msg)[0]);
+    return onMsg(id, msg);
+  };
   startAgent();
   agentId = await until("the agent to connect", () => master.hub.list().find((a) => a.conn)?.agent_id, 60_000);
 
@@ -260,7 +268,9 @@ test("the master keeps every agent's e-Management URL in sync", { skip }, async 
   // Set on the master: pushed to the online agent right away.
   await call("PUT", "/api/settings/emanagement", { url: "https://documente.example.md" });
   await until("the agent's config to get the URL", () => agentCfg().emanagement_url === "https://documente.example.md", 60_000);
-  await until("the sync result", () => master.hub.get(agentId).emanagement?.state === "fixed", 30_000);
+  // "fixed"; or "ok" when the agent restarted (to apply it) before its answer arrived and the re-check on
+  // reconnect found it already set
+  await until("the sync result", () => ["fixed", "ok"].includes(master.hub.get(agentId).emanagement?.state), 30_000);
 
   // Already in sync: nothing to change.
   await master.configSync.sync(agentId);
@@ -335,4 +345,18 @@ test("a saved script runs and reports its last line", { skip }, async () => {
   assert.equal(t.state, "succeeded", `${t.message}\n${t.output}`);
   assert.equal(t.message, `hello from ${process.env.COMPUTERNAME}`);
   assert.match(t.output, /ăîșțâ/, "the agent's BOM keeps non-ASCII in user scripts intact");
+});
+
+test("hardware inventory and readings-only telemetry", { skip }, async () => {
+  const t = await until("telemetry with the GPU list", () => {
+    const tel = master.hub.get(agentId)?.telemetry;
+    return Array.isArray(tel?.gpus) && tel;
+  });
+  assert.ok(Array.isArray(t.npus));
+  for (const g of t.gpus) assert.ok(g.name && ["discrete", "integrated", "virtual"].includes(g.kind), JSON.stringify(g));
+  // after the first full report, the periodic ones carry only the readings, merged into it
+  await until("a readings-only report", () => kinds.includes("Metrics"), 30_000);
+  const after = master.hub.get(agentId).telemetry;
+  assert.deepEqual(after.gpus, t.gpus, "the full report's inventory is kept");
+  assert.ok(Number.isFinite(after.cpu_usage_pct));
 });

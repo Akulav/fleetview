@@ -28,15 +28,27 @@ export class JsonFile {
     this.delayMs = delayMs;
     this.priv = priv;
     this.timer = null;
+    this.due = 0;
+    this.writes = 0;
   }
-  touch() {
-    if (this.timer) return;
-    this.timer = setTimeout(() => this.flush(), this.delayMs);
+  /**
+   * Schedule a save. `delayMs` can be longer for changes that may wait (live telemetry), so many small
+   * updates become one write; a later touch with a shorter delay still brings the save forward.
+   */
+  touch(delayMs = this.delayMs) {
+    const due = Date.now() + delayMs;
+    if (this.timer) {
+      if (due >= this.due) return;
+      clearTimeout(this.timer);
+    }
+    this.due = due;
+    this.timer = setTimeout(() => this.flush(), delayMs);
     this.timer.unref?.();
   }
   flush() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.writes++;
     writeJsonAtomic(this.path, this.value, { private: this.priv });
   }
 }

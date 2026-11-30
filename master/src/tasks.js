@@ -5,8 +5,8 @@
 import { baselineScript, securityStatusScript, repairUpdatesScript, adblockScript, ASR_MODES, SERVICE_PROBLEM } from "./hardening.js";
 import { perfScript, speedScript } from "./metrics.js";
 import { listTaskScript } from "./accounts.js";
+import { psq } from "./ps.js";
 
-const psq = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
 const UTF8 = "[Console]::OutputEncoding = [Text.Encoding]::UTF8\n$ErrorActionPreference = 'Stop'";
 

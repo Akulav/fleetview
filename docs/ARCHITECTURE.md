@@ -46,6 +46,23 @@ rules; only the master exposes a port.
   served when they reconnect), `src/web.js` the console API + server-sent
   events, `public/` the console UI.
 
+## Telemetry
+
+Every `telemetry_interval_secs` (30 s by default) the agent gathers a report: CPU usage (the average since the
+previous report, from one `sysinfo` sampler kept between reports), memory, disks, addresses, the user, and its
+hardware inventory: graphics adapters (`agent/src/hardware.rs`: every present device of the Display class via
+SetupAPI, with vendor from the PCI id, dedicated VRAM and driver version from the driver key, and
+discrete / integrated / virtual) and NPUs (the ComputeAccelerator class), looked up every 10 minutes.
+
+`shared::protocol::TelemetryDelta` decides what travels: the full `Telemetry` the first time, whenever anything
+besides the live readings changed, when the master sends `RequestTelemetry`, and every 60th report; otherwise
+`Metrics` (CPU, memory, free disk space, uptime, user — about a quarter of the bytes), which the master merges into
+the last full report (`mergeMetrics`). The master announces this in `HelloAck.features` (`live-metrics`); agents
+talking to an older master send full reports. Heartbeats go out only when nothing else was sent for 20 s.
+
+The master keeps live readings in memory and writes `agents.json` / `metrics.json` at most once a minute for them
+(`JsonFile.touch(delay)`); enrollments, renames and other real changes are written within half a second.
+
 ## How an install travels
 
 1. The admin uploads the installer (HTTP PUT, streamed to `data/installers/`);
@@ -103,7 +120,8 @@ the network except through the pinned TLS channel.
 1. **IPC server** for the helper.
 2. **Helper supervisor** (session watcher + relaunch).
 3. **Connection loop** — discover master → TLS connect → enroll → message loop,
-   with exponential backoff and automatic reconnect on IP change.
+   with exponential backoff (2 → 30 s, ±25 % jitter so a fleet spreads out after a master restart) and
+   automatic reconnect on IP change.
 
 ## Discovery flow
 

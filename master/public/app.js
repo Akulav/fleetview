@@ -1949,6 +1949,17 @@ function mountDevice(mainEl, id, startTab = "overview") {
         kv("IP address", a.ip),
         kv("CPU", t ? `${t.cpu_name} · ${t.cpu_cores} cores` : null),
         kv("Memory", t ? `${Math.round(t.mem_total_mb / 1024)} GB` : null),
+        // agents 0.7+: every graphics adapter (any vendor) and NPU
+        t?.gpus?.length
+          ? kv(
+              t.gpus.length > 1 ? "Graphics" : "GPU",
+              t.gpus
+                .filter((g) => g.kind !== "virtual")
+                .map((g) => `${g.name}${g.vram_mb >= 256 ? ` · ${g.vram_mb >= 1024 ? `${Math.round(g.vram_mb / 1024)} GB` : `${g.vram_mb} MB`}` : ""}${g.kind === "integrated" ? " (integrated)" : ""}`)
+                .join("; ") || null,
+            )
+          : null,
+        t?.npus?.length ? kv("NPU", t.npus.join("; ")) : null,
         kv("Disks", disks),
         kv("Uptime", uptime(a.uptime_secs)),
         kv("Agent", a.agent_version + (a.outdated ? " (update available)" : "")),

@@ -2,20 +2,47 @@
 //! (session 0) — all of this is available there; only screen capture needs the
 //! interactive session.
 
-use std::time::Duration;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
-use fleetview_shared::protocol::{DiskInfo, Telemetry};
+use fleetview_shared::protocol::{DiskInfo, GpuInfo, Telemetry};
 use sysinfo::{Disks, Networks, System};
 
+/// One `System` kept between reports: CPU usage is then the average since the previous report (not a
+/// 250 ms snapshot taken with a sleep each time), and nothing is re-enumerated.
+static SYS: Mutex<Option<System>> = Mutex::new(None);
+
+/// GPUs and NPUs change rarely (a driver update, a new card): looked up at most every 10 minutes.
+/// (when read, GPUs, NPUs)
+type Hardware = (Instant, Vec<GpuInfo>, Vec<String>);
+static HW: Mutex<Option<Hardware>> = Mutex::new(None);
+const HW_REFRESH: Duration = Duration::from_secs(600);
+
+fn hardware() -> (Vec<GpuInfo>, Vec<String>) {
+    let mut hw = HW.lock().unwrap_or_else(|e| e.into_inner());
+    match hw.as_ref() {
+        Some((at, g, n)) if at.elapsed() < HW_REFRESH => (g.clone(), n.clone()),
+        _ => {
+            let (g, n) = (crate::hardware::gpus(), crate::hardware::npus());
+            *hw = Some((Instant::now(), g.clone(), n.clone()));
+            (g, n)
+        }
+    }
+}
+
 pub fn gather(logged_in_user: Option<String>) -> Telemetry {
-    // Only CPU + memory are needed; `new_all()` would also enumerate every
-    // process on each report.
-    let mut sys = System::new();
-    // CPU usage needs two samples spaced apart.
-    sys.refresh_cpu_all();
-    std::thread::sleep(Duration::from_millis(250));
+    let mut guard = SYS.lock().unwrap_or_else(|e| e.into_inner());
+    let sys = guard.get_or_insert_with(|| {
+        // Only CPU + memory are needed; `new_all()` would also enumerate every process.
+        let mut s = System::new();
+        // the very first usage reading needs a baseline sample
+        s.refresh_cpu_all();
+        std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL.max(Duration::from_millis(250)));
+        s
+    });
     sys.refresh_cpu_all();
     sys.refresh_memory();
+    let (gpus, npus) = hardware();
 
     let cpu_usage_pct = sys.global_cpu_usage();
     let cpu_name = sys
@@ -74,5 +101,7 @@ pub fn gather(logged_in_user: Option<String>) -> Telemetry {
         ip_addresses,
         mac_addresses,
         agent_version: env!("CARGO_PKG_VERSION").to_string(),
+        gpus,
+        npus,
     }
 }

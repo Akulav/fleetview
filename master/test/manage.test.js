@@ -347,3 +347,21 @@ test("API: rename, startup and saved scripts through jobs", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ------------------------------------------------------------------ quoting --
+
+test("values quoted into PowerShell stay literal, typographic quotes included", async () => {
+  const { psq } = await import("../src/ps.js");
+  const nasty = ["it's", "x’; Write-Output PWNED; ‘", "a‚‛b", "$(Write-Output PWNED)", "`n$env:PATH", "tab\there", "nul\0byte"];
+  for (const v of nasty) {
+    const q = psq(v);
+    assert.ok(q.startsWith("'") && q.endsWith("'"));
+    // every quote character inside is doubled, so none can end the literal
+    assert.ok(!/(^|[^'‘-‛])['‘-‛]([^'‘-‛]|$)/.test(q.slice(1, -1)), q);
+  }
+  if (process.platform !== "win32") return;
+  // the real PowerShell gets the values back unchanged (NUL is dropped)
+  const script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; " + nasty.map((v) => `Write-Output ${psq(v)}`).join("; ");
+  const out = execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8" });
+  assert.deepEqual(out.trimEnd().split(/\r?\n/), nasty.map((v) => v.replace(/\0/g, "")));
+});

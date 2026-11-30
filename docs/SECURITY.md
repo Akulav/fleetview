@@ -114,6 +114,11 @@ get sign-off from IT security before deployment.
   10 minutes after 8 failed sign-ins in 15 minutes. Use a long password, serve
   it only over HTTPS, and consider limiting the console to your office IPs at
   the proxy. Every action is logged with the user who did it.
+- **Values in generated PowerShell** (names, passwords, startup entries, paths) are always single-quoted with
+  `master/src/ps.js` `psq`, which doubles every character PowerShell treats as a single quote (`'` and the
+  typographic ‘ ’ ‚ ‛) and drops NUL. Until 0.7.0 only `'` was doubled, so a value containing ’ could end the
+  string and run code as SYSTEM; startup-entry names come from the PC, so a local user could have planted one.
+  Never build scripts with double-quoted strings or string concatenation of untrusted values.
 - **Passwords set from the console** (local accounts) travel to the agent inside
   the pinned TLS channel and the PowerShell script the agent runs; they are kept
   only in the master's memory until delivered (not in `jobs.json`) and never in

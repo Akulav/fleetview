@@ -1,23 +1,24 @@
-/* FleetView console — design tokens, light and dark. */
+/* FleetView console — design tokens, light and dark: the AutoNode / AkulavBox palette (accent #2d6fe8,
+   brand gradient #3a8dff → #5e5ce6 on primary buttons). */
 :root {
-  --bg: #f5f6f8;
+  --bg: #f4f6fa;
   --surface: #ffffff;
-  --surface-2: #f2f4f7;
-  --surface-3: #e9ecf1;
-  --border: #e4e7ec;
-  --border-strong: #d0d5dd;
-  --text: #101828;
-  --text-dim: #475467;
-  --text-faint: #8590a2;
-  --accent: #2563eb;
-  --accent-strong: #1d4ed8;
-  --accent-soft: #eaf1ff;
-  --ok: #079455;
-  --ok-soft: #e3f8ee;
-  --warn: #b54708;
-  --warn-soft: #fef0c7;
-  --bad: #d92d20;
-  --bad-soft: #fee4e2;
+  --surface-2: #f0f2f7;
+  --surface-3: #e5e8ef;
+  --border: #e3e6ee;
+  --border-strong: #cfd4df;
+  --text: #141821;
+  --text-dim: #4b5261;
+  --text-faint: #6e7686;
+  --accent: #2d6fe8;
+  --accent-strong: #2559c4;
+  --accent-soft: #e8f0fd;
+  --ok: #1f9d3e;
+  --ok-soft: #e2f5e7;
+  --warn: #b25e00;
+  --warn-soft: #fdf0dc;
+  --bad: #d70015;
+  --bad-soft: #fde4e5;
   --idle: #667085;
   --idle-soft: #f0f2f5;
   --violet: #6941c6;
@@ -33,16 +34,19 @@
   --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
   --shadow-lg: 0 12px 32px -6px rgba(16, 24, 40, 0.18), 0 4px 8px -4px rgba(16, 24, 40, 0.08);
-  --radius: 12px;
+  --radius: 14px;
   --ring: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+  --brand-a: #3a8dff;
+  --brand-b: #5e5ce6;
+  --brand: linear-gradient(135deg, var(--brand-a), var(--brand-b));
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0b0f17; --surface: #121826; --surface-2: #182032; --surface-3: #202a40; --border: #222c40; --border-strong: #2e3a54;
-    --text: #e8ecf3; --text-dim: #a4aec2; --text-faint: #6f7a90;
-    --accent: #5b8def; --accent-strong: #8fb1ff; --accent-soft: #17264a;
-    --ok: #3ccb7f; --ok-soft: #0f2e20; --warn: #f5b546; --warn-soft: #34270c; --bad: #f97066; --bad-soft: #3a1714;
+    --bg: #0a0c11; --surface: #13161d; --surface-2: #1b1f28; --surface-3: #262b36; --border: #232835; --border-strong: #323949;
+    --text: #f2f4f8; --text-dim: #c3c8d3; --text-faint: #868d9c;
+    --accent: #5b9dff; --accent-strong: #7cb1ff; --accent-soft: #16243f;
+    --ok: #30d158; --ok-soft: #0f2c19; --warn: #ffb340; --warn-soft: #33240b; --bad: #ff6961; --bad-soft: #3a1615;
     --idle: #98a2b3; --idle-soft: #1b2232; --violet: #a48afb; --violet-soft: #241c45; --teal: #2ed3b7; --teal-soft: #0c2b2a;
     --side-bg: #090d15; --side-bg-2: #141b2b; --side-border: #182033;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3); --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.25);
@@ -51,10 +55,10 @@
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0b0f17; --surface: #121826; --surface-2: #182032; --surface-3: #202a40; --border: #222c40; --border-strong: #2e3a54;
-  --text: #e8ecf3; --text-dim: #a4aec2; --text-faint: #6f7a90;
-  --accent: #5b8def; --accent-strong: #8fb1ff; --accent-soft: #17264a;
-  --ok: #3ccb7f; --ok-soft: #0f2e20; --warn: #f5b546; --warn-soft: #34270c; --bad: #f97066; --bad-soft: #3a1714;
+  --bg: #0a0c11; --surface: #13161d; --surface-2: #1b1f28; --surface-3: #262b36; --border: #232835; --border-strong: #323949;
+  --text: #f2f4f8; --text-dim: #c3c8d3; --text-faint: #868d9c;
+  --accent: #5b9dff; --accent-strong: #7cb1ff; --accent-soft: #16243f;
+  --ok: #30d158; --ok-soft: #0f2c19; --warn: #ffb340; --warn-soft: #33240b; --bad: #ff6961; --bad-soft: #3a1615;
   --idle: #98a2b3; --idle-soft: #1b2232; --violet: #a48afb; --violet-soft: #241c45; --teal: #2ed3b7; --teal-soft: #0c2b2a;
   --side-bg: #090d15; --side-bg-2: #141b2b; --side-border: #182033;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3); --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.25);
@@ -65,14 +69,14 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 body {
-  font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Inter", Roboto, sans-serif;
+  font: 14px/1.5 "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Inter", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "tnum" 1;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
-code, pre, .mono { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 12.5px; }
+code, pre, .mono { font-family: "Geist Mono", "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 12.5px; }
 kbd { font: 600 11px/1 "Segoe UI", system-ui, sans-serif; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--border-strong); border-bottom-width: 2px; background: var(--surface); color: var(--text-dim); }
 .hidden { display: none !important; }
 .ico { flex: none; display: block; }
@@ -172,8 +176,8 @@ main { width: 100%; max-width: 1440px; margin: 0 auto; padding: 28px 28px 96px; 
 .btn:hover { background: var(--surface-2); }
 .btn:active { transform: translateY(0.5px); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .1), inset 0 1px 0 rgba(255, 255, 255, .12); }
-.btn.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+.btn.primary { background: var(--brand); border-color: transparent; color: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .1), inset 0 1px 0 rgba(255, 255, 255, .12); }
+.btn.primary:hover { background: var(--brand); filter: brightness(1.08); border-color: transparent; }
 .btn.danger { color: var(--bad); }
 .btn.big { padding: 10px 18px; font-size: 15px; }
 .btn.small { padding: 4px 10px; font-size: 13px; border-radius: 8px; }

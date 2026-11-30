@@ -26,6 +26,7 @@
 
 mod commands;
 mod config;
+mod hardware;
 mod helper;
 mod inventory;
 mod ipc;

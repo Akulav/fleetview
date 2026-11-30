@@ -4,6 +4,43 @@ All notable changes to FleetView are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 Older versions are described on the [releases page](https://github.com/Akulav/fleet-manager/releases).
 
+## [0.7.0] - 2026-11-30
+
+### Security
+- **PowerShell quoting fixed.** Values put into the scripts agents run as SYSTEM (account names and passwords,
+  startup-entry names and commands, rename targets, task options, uninstall strings) were quoted by doubling only
+  the ASCII `'`. PowerShell also ends a single-quoted string at the typographic quotes ‘ ’ ‚ ‛, so a value such as
+  `x’; <command>; ‘` ran `<command>` as SYSTEM. Startup-entry names come from the PC itself, so a local user could
+  plant one that runs when an admin disables or enables it in the console. All six copies of the quoting helper
+  are now one (`master/src/ps.js`) that doubles every quote character and drops NUL; a test runs the quoted values
+  through the real PowerShell and checks they come back unchanged.
+
+### Added
+- **Hardware inventory:** every graphics adapter (NVIDIA, AMD, Intel, Qualcomm, virtual/remote adapters marked as
+  such) with its dedicated VRAM, driver version and whether it is discrete or integrated, and the PC's NPUs
+  (Intel AI Boost, AMD Ryzen AI, Qualcomm Hexagon). Read from Windows' list of present devices (SetupAPI), shown on
+  the PC's page.
+
+### Changed — less traffic, less disk
+- **Readings-only telemetry:** after a full report, agents send only what changes between reports (CPU, memory,
+  free disk space, uptime, user): 107 bytes instead of 453 per report (−76 %). A full report still goes out
+  whenever anything else changes (IPs, disks, hostname, GPUs…), when the master asks, and every 30 minutes.
+  The master announces support in its `HelloAck`; older masters keep getting full reports, and older agents keep
+  working with this master.
+- **The master writes `agents.json` at most once a minute for telemetry** (other changes still within half a
+  second). Before, every agent's report rewrote the whole file: with 50 PCs (about 1.7 MB) that was up to ~100
+  rewrites, roughly 150 MB written per minute. `metrics.json` likewise from every 5 s to every 60 s.
+- **CPU usage** is the average since the previous report, from one sampler kept between reports, instead of a
+  250 ms snapshot (which also slept a quarter of a second every report). GPUs/NPUs are looked up every 10 minutes.
+- **Heartbeats only when the connection is quiet** (anything else sent in the last 20 s already proves it is alive).
+- **Reconnect back-off has jitter** (±25 %), so after a master restart the fleet doesn't reconnect in the same second.
+- **Console look:** the AutoNode / AkulavBox palette (background `#f4f6fa` / `#0a0c11`, accent `#2d6fe8`, the blue →
+  indigo brand gradient on primary buttons, Geist / Segoe UI Variable), light and dark.
+
+### Fixed
+- The end-to-end test for the e-Management URL sync could fail when the agent restarted (to apply the URL) before
+  its answer arrived; the re-check after reconnecting then correctly reports "ok", which the test now accepts.
+
 ## [0.6.0] - unreleased
 
 ### Added — password vault and two-step sign-in

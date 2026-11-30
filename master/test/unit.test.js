@@ -286,3 +286,46 @@ test("installers carry the e-Management URL saved in master.settings.json", asyn
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ------------------------------------------------------------------ saves --
+
+import { JsonFile } from "../src/store.js";
+
+test("live telemetry shares one write; real changes still save at once", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fv-store-"));
+  try {
+    const f = new JsonFile(join(dir, "x.json"), { n: 0 }, { delayMs: 30 });
+    for (let i = 0; i < 200; i++) {
+      f.value.n = i;
+      f.touch(5_000); // a telemetry reading
+    }
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(f.writes, 0, "readings wait");
+    f.touch(); // an enrollment, a rename…
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(f.writes, 1, "brought forward, one write for all of it");
+    assert.equal(JSON.parse(readFileSync(join(dir, "x.json"), "utf8")).n, 199);
+    f.touch(5_000);
+    f.flush();
+    assert.equal(f.writes, 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+import { mergeMetrics } from "../src/agents.js";
+
+test("readings-only reports update the last full report", () => {
+  const full = {
+    hostname: "PC-1", logged_in_user: "ana", uptime_secs: 10, cpu_usage_pct: 1, mem_total_mb: 16000, mem_used_mb: 4000,
+    disks: [{ mount: "C:\\", total_gb: 500, available_gb: 300 }, { mount: "D:\\", total_gb: 1000, available_gb: 900 }],
+    gpus: [{ name: "NVIDIA GeForce RTX 3060", vendor: "NVIDIA", vram_mb: 12288, driver_version: "32.0", kind: "discrete" }],
+  };
+  const t = mergeMetrics(full, { logged_in_user: null, uptime_secs: 40, cpu_usage_pct: 55.5, mem_used_mb: 9000, disks_available_gb: [250] });
+  assert.equal(t.cpu_usage_pct, 55.5);
+  assert.equal(t.mem_used_mb, 9000);
+  assert.equal(t.logged_in_user, null, "signed out");
+  assert.deepEqual(t.disks.map((d) => d.available_gb), [250, 900], "a missing reading keeps the last value");
+  assert.equal(t.gpus[0].vram_mb, 12288, "the rest is kept");
+  assert.equal(t.hostname, "PC-1");
+});

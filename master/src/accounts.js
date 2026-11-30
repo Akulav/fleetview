@@ -9,7 +9,7 @@
 //   * Passwords never appear in the script's first line, which is what the
 //     agent's audit log records, and are not stored in the job history.
 
-const psq = (s) => `'${String(s).replace(/'/g, "''")}'`;
+import { psq } from "./ps.js";
 
 export const ACTIONS = {
   set_password: { label: "Set password", needsPassword: true },
