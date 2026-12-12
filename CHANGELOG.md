@@ -4,6 +4,22 @@ All notable changes to FleetView are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 Older versions are described on the [releases page](https://github.com/Akulav/fleet-manager/releases).
 
+## [0.8.0] - 2026-12-12
+
+### Changed
+- **New console layout.** The web console is rebuilt around one workspace that fits on a single screen: the
+  computer list on the left, the fleet or the picked computers in the middle, and actions plus activity on the
+  right. Click a computer to open it in place, Ctrl/Shift-click to pick several; the same actions panel then works
+  on one PC, the picked PCs or the whole fleet (all online, or all and wait for offline ones).
+- **One PC, one page.** The PC view shows live CPU/memory/disk/internet/security, a performance chart, programs,
+  startup apps, accounts, history and a screenshot side by side with the clean checklist, system details and notes,
+  so everyday work on a PC needs no switching between pages.
+- **Progress stays on the page.** Jobs, batches, installs and uploads show their progress in the activity panel
+  next to the controls, with per-PC results, retry and cancel inline. Pop-up windows, drawers (except the password
+  vault), the command palette and browser confirm dialogs are gone: risky buttons ask for a second click instead.
+- Tasks, presets and multi-step runs are built in the actions panel (reorder, stop on failure, restart at the end);
+  Scripts, Startup apps and Settings are single pages with the same activity panel. The login page is unchanged.
+
 ## [0.7.0] - 2026-11-30
 
 ### Security
