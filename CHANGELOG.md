@@ -2,7 +2,20 @@
 
 All notable changes to FleetView are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
-Older versions are described on the [releases page](https://github.com/Akulav/fleet-manager/releases).
+Older versions are described on the [releases page](https://github.com/Akulav/fleetview/releases).
+
+## [0.8.1] - 2026-12-21
+
+### Added
+
+- [docs/API.md](docs/API.md): the full API reference (console API, agent wire protocol, setup file format, configuration).
+- [docs/RELEASING.md](docs/RELEASING.md): versions, the changelog and how a tag becomes a release with checksums.
+
+### Changed
+
+- Releases follow the convention shared by every Akulav app ([docs/RELEASING.md](docs/RELEASING.md)): pushing a `vX.Y.Z` tag publishes the source archives with `fleetview-X.Y.Z-SHA256SUMS.txt`. The `FleetView-X.Y.Z.zip` attachment is gone: the master runs from the source and compiles the agent itself.
+- The root `package.json` carries the release version (it said 1.0.0); CI checks it equals the `Cargo.toml` workspace version.
+- Links point at the repository's current name, `Akulav/fleetview`.
 
 ## [0.8.0] - 2026-12-12
 

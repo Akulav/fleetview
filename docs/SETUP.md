@@ -38,7 +38,7 @@ cargo build -p fleetview-agent --release   # target/release/fleetview-agent.exe
 > `winget install Rustlang.Rustup` and the **“Desktop development with C++”**
 > workload (or VS Build Tools) so the MSVC linker is present.
 
-Releases (`v*` tags) publish `FleetViewAgent-x.y.z.exe`.
+Releases (`v*` tags) publish the source with its checksums; the master compiles the agent itself (section 4).
 
 ## 4. Make the agent setup file
 
@@ -144,23 +144,27 @@ offered. The worker logs to `C:\ProgramData\FleetView\logs\update.log*`.
 
 ## <a name="versioning"></a>9. Versioning
 
-- The **agent version** is `[workspace.package] version` in the root
-  `Cargo.toml` (semver `major.minor.patch`). It is reported by every agent and
-  embedded in the agent exe as `FLEETVIEW_AGENT_VERSION=x.y.z` so the master
+- The **version** is `version` in the root `package.json`, mirrored in
+  `[workspace.package] version` in `Cargo.toml` (semver `major.minor.patch`; CI
+  checks they agree). It is the agent's version: reported by every agent and
+  embedded in the agent exe as `FLEETVIEW_AGENT_VERSION=x.y.z`, so the master
   can read a file's version without running it. The master's own version is in
   `master/package.json` (shown under Settings).
-- To release: bump the version in `Cargo.toml`, commit, then tag the same
-  version. The release workflow refuses a tag that doesn't match.
+- To release (the convention shared by every Akulav app,
+  [RELEASING.md](RELEASING.md)): bump both, date the `CHANGELOG.md` section,
+  commit `vX.Y.Z: …`, then tag the same version and push the tag. The release
+  workflow refuses a tag that doesn't match.
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.8.1
+git push origin v0.8.1
 ```
 
-  The release contains `FleetViewAgent-x.y.z.exe` and
-  `FleetViewMaster-x.y.z.zip` (the master folder, without data or `.env`).
-- Upgrade the master first, then upload the new agent package; it flags every
-  older agent as outdated.
+  The release holds the source archives and `fleetview-x.y.z-SHA256SUMS.txt`.
+  No program is attached: the master runs from the source and compiles the
+  agent itself.
+- Upgrade the master first, then let it build (or upload) the new agent
+  package; it flags every older agent as outdated.
 
 ## <a name="multi-subnet"></a>LAN-only setups
 

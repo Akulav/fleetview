@@ -9,8 +9,9 @@
 A web console (Node.js) at **https://fleetview.akulav.com** and a small Windows agent on every PC.
 Push silent installers to one PC, a few, or all of them, and see each PC's result.
 
-[![Latest release](https://img.shields.io/github/v/release/Akulav/fleet-manager?style=for-the-badge&label=release&color=2c62f6)](https://github.com/Akulav/fleet-manager/releases/latest)
-[![Build](https://img.shields.io/github/actions/workflow/status/Akulav/fleet-manager/ci.yml?branch=main&style=for-the-badge&label=build)](https://github.com/Akulav/fleet-manager/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/package-json/v/Akulav/fleetview?style=for-the-badge&label=version&color=8b5cf6)](CHANGELOG.md)
+[![Commits](https://img.shields.io/github/last-commit/Akulav/fleetview/main?style=for-the-badge&label=updated)](https://github.com/Akulav/fleetview/commits/main)
+[![Build](https://img.shields.io/github/actions/workflow/status/Akulav/fleetview/ci.yml?branch=main&style=for-the-badge&label=build)](https://github.com/Akulav/fleetview/actions/workflows/ci.yml)
 
 ![Windows](https://img.shields.io/badge/agent-Windows%2010%20%7C%2011-0078D6?style=flat-square&logo=windows&logoColor=white)
 ![Node](https://img.shields.io/badge/master-Node.js%2020%2B-3c873a?style=flat-square&logo=nodedotjs&logoColor=white)
@@ -18,6 +19,10 @@ Push silent installers to one PC, a few, or all of them, and see each PC's resul
 
 [Master setup](#-master-setup) · [Deploy at fleetview.akulav.com](#-deploy-at-fleetviewakulavcom) ·
 [Push software](#-pushing-software) · [Manage PCs](#-managing-pcs) · [Testing](#-testing) · [Security](docs/SECURITY.md) · [Architecture](docs/ARCHITECTURE.md)
+
+### [⬇ Download the latest release](https://github.com/Akulav/fleetview/releases/latest)
+
+<sub>Every version is a <a href="https://github.com/Akulav/fleetview/releases">GitHub Release</a> with its source archives (.zip, .tar.gz) and their SHA-256 checksums. The master runs from the source and builds the agent itself.</sub>
 
 </div>
 
@@ -256,7 +261,7 @@ WebSocket to `/agent` and run their pinned TLS inside it, so the proxy or CDN
 
 [AutoNode](https://github.com/Akulav/auto-node) can host the master straight from this repository:
 
-1. **Websites → New Website → From GitHub** → `Akulav/fleet-manager` (branch `main`). The root
+1. **Websites → New Website → From GitHub** → `Akulav/fleetview` (branch `main`). The root
    `package.json` makes AutoNode treat it as a Node.js site (`npm start` → `master/server.js`). The master
    then compiles the agent from the `agent/` folder of the same checkout (Rust must be installed on the
    AutoNode server for the site's user, see above); the console shows the build's progress under Settings.
@@ -471,15 +476,18 @@ cargo build -p fleetview-agent --release     # target/release/fleetview-agent.ex
 node tools/make-icons.mjs                    # regenerate the icons (optional)
 ```
 
-Releases: bump `[workspace.package] version` in `Cargo.toml`, push tag
-`vX.Y.Z`. The workflow tests everything and publishes
-`FleetViewAgent-X.Y.Z.exe` and `FleetViewMaster-X.Y.Z.zip`.
+Releases follow the convention shared by every Akulav app ([docs/RELEASING.md](docs/RELEASING.md)): bump the version in
+the root `package.json` and `[workspace.package]` in `Cargo.toml` (CI checks they agree), date the changelog section,
+commit `vX.Y.Z: …`, tag `vX.Y.Z` and push the tag. The release holds the source archives and
+`fleetview-X.Y.Z-SHA256SUMS.txt`; the master builds the agent itself.
 
 ## 📚 Documentation
 
 - [docs/SETUP.md](docs/SETUP.md) – installing the master and the agents.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) – processes, protocol, telemetry, how an install travels.
 - [docs/SECURITY.md](docs/SECURITY.md) – trust model, pinning, what is protected and what isn't.
+- [docs/API.md](docs/API.md) – the console API (every endpoint), the agent wire protocol, the setup file format and every setting.
+- [docs/RELEASING.md](docs/RELEASING.md) – versions, the changelog, and how a tag becomes a GitHub release with checksums.
 - [CHANGELOG.md](CHANGELOG.md) – what changed in each version.
 
 ---

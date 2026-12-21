@@ -1,15 +1,44 @@
+# CI: basic checks on every push to main and every pull request; release.yml runs them again before a release.
+# FleetView's checks need Windows: the agent is a Windows program and the end-to-end test runs it against the master.
+# "Version" is the same in every Akulav web-app repository (docs/RELEASING.md); "Checks" is this project's own.
 name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build:
-    runs-on: windows-latest
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      - name: The version file and CHANGELOG.md agree
+        run: bash .github/scripts/version.sh
+
+  checks:
+    name: Checks
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Cargo.toml (the agent) has the same version as package.json
+        shell: bash
+        run: |
+          v=$(bash .github/scripts/version.sh)
+          c=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          [ "$c" = "$v" ] || { echo "::error::Cargo.toml [workspace.package] version is $c, package.json $v"; exit 1; }
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
