@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="installer/assets/logo.png" alt="FleetView" width="112" height="112">
+<img src="installer/assets/logo.png" alt="FleetView" width="128" height="128">
 
 # FleetView
 
@@ -17,7 +17,7 @@ Push silent installers to one PC, a few, or all of them, and see each PC's resul
 ![Node](https://img.shields.io/badge/master-Node.js%2020%2B-3c873a?style=flat-square&logo=nodedotjs&logoColor=white)
 ![License](https://img.shields.io/badge/license-source--available-5c6270?style=flat-square)
 
-[Master setup](#-master-setup) · [Deploy at fleetview.akulav.com](#-deploy-at-fleetviewakulavcom) ·
+[Features](#-features) · [Master setup](#-master-setup) · [Deploy at fleetview.akulav.com](#-deploy-at-fleetviewakulavcom) ·
 [Push software](#-pushing-software) · [Manage PCs](#-managing-pcs) · [Testing](#-testing) · [Security](docs/SECURITY.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ### [⬇ Download the latest release](https://github.com/Akulav/fleetview/releases/latest)
@@ -33,7 +33,7 @@ Push silent installers to one PC, a few, or all of them, and see each PC's resul
 > agent is deliberately visible (tray icon, logon splash, on-screen frame while
 > the screen is viewed) and logs every remote command locally.
 
-## What it does
+## ✨ Features
 
 - **Home**: what needs attention across the fleet, health at a glance, recent
   activity and quick actions. **Ctrl+K** (or `/`) searches computers, pages
@@ -489,6 +489,11 @@ commit `vX.Y.Z: …`, tag `vX.Y.Z` and push the tag. The release holds the sourc
 - [docs/API.md](docs/API.md) – the console API (every endpoint), the agent wire protocol, the setup file format and every setting.
 - [docs/RELEASING.md](docs/RELEASING.md) – versions, the changelog, and how a tag becomes a GitHub release with checksums.
 - [CHANGELOG.md](CHANGELOG.md) – what changed in each version.
+
+## 🙏 Credits
+
+- The agent is built with [Tokio](https://tokio.rs), [rustls](https://github.com/rustls/rustls), [sysinfo](https://github.com/GuillaumeGomez/sysinfo) and [windows-service](https://github.com/mullvad/windows-service-rs)
+- The master is plain [Node.js](https://nodejs.org), with no npm dependencies
 
 ---
 

@@ -4,6 +4,12 @@ All notable changes to FleetView are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 Older versions are described on the [releases page](https://github.com/Akulav/fleetview/releases).
 
+## [Unreleased]
+
+### Changed
+
+- README in the shared layout (Features, Credits).
+
 ## [0.8.1] - 2026-12-21
 
 ### Added
